@@ -87,14 +87,29 @@ def 분류별_집계하기(남김):
     return 합계, 건수, 최대, 전체합
 
 
-def 분석하고_출력하기(남김, 설정):
-    """분류별 합계 · 건수 · 최댓값과 전체 평균을 화면에 찍는다."""
+def 집계를_CSV로_저장하기(경로, 행들):
+    """집계 결과를 새 CSV 파일에 저장한다."""
+    try:
+        with open(경로, "x", encoding="utf-8-sig", newline="") as 파일:
+            작성기 = csv.writer(파일)
+            작성기.writerow(["분류", "합계", "건수", "최댓값", "단위"])
+            작성기.writerows(행들)
+    except FileExistsError:
+        raise SystemExit(f"이미 있는 파일입니다. 새 파일 이름을 지정하세요: {경로}") from None
+    except OSError as 오류:
+        raise SystemExit(f"CSV를 저장하지 못했습니다: {오류}") from None
+    print(f"\nCSV 저장 완료: {경로}")
+
+
+def 분석하고_출력하기(남김, 설정, 내보낼_경로=None):
+    """분류별 통계를 출력하고, 요청하면 같은 집계를 CSV로 저장한다."""
     단위 = 설정["단위"]
     합계, 건수, 최대, 전체합 = 분류별_집계하기(남김)
+    합계_순서 = sorted(합계, key=lambda k: -합계[k])
 
     print()
     print("[분류별 합계]")
-    for 분류 in sorted(합계, key=lambda k: -합계[k]):
+    for 분류 in 합계_순서:
         print("  %-12s %10s %s" % (분류, format(합계[분류], ","), 단위))
 
     print()
@@ -113,6 +128,10 @@ def 분석하고_출력하기(남김, 설정):
     else:
         print("전체 평균: 분석할 행이 없습니다")
 
+    if 내보낼_경로 is not None:
+        행들 = [(분류, 합계[분류], 건수[분류], 최대[분류], 단위) for 분류 in 합계_순서]
+        집계를_CSV로_저장하기(내보낼_경로, 행들)
+
 
 def 명령줄_읽기():
     파서 = argparse.ArgumentParser(description="기록 CSV를 분류별로 집계합니다.")
@@ -121,6 +140,7 @@ def 명령줄_읽기():
         default=config.사용할_도메인, help="분석할 데이터 이름",
     )
     파서.add_argument("--find", metavar="분류", help="이 분류의 기록만 요약합니다.")
+    파서.add_argument("--export", metavar="파일", help="집계 결과를 새 CSV 파일에 저장합니다.")
     인자 = 파서.parse_args()
     if 인자.find is not None:
         인자.find = 인자.find.strip()
@@ -153,7 +173,7 @@ def main():
             print("해당 분류의 기록이 없습니다.")
             return
 
-    분석하고_출력하기(남김, 설정)
+    분석하고_출력하기(남김, 설정, 인자.export)
 
 
 if __name__ == "__main__":
