@@ -8,6 +8,7 @@
     이 코드는 어딘가 고장나 있습니다. 어디가 왜 고장났는지 찾는 것이
     13주차의 첫 번째 일입니다. 고치기 전에 「명세」부터 복원하세요.
 """
+import argparse
 import csv
 
 import config
@@ -23,6 +24,11 @@ import config
     "프로그래밍": "프로그래밍",
     "programming": "프로그래밍",
 }
+
+
+def 공부시간_과목명으로_바꾸기(분류):
+    검색이름 = "".join(분류.split()).casefold()
+    return 공부시간_과목명.get(검색이름, 분류)
 
 
 def 읽기(경로):
@@ -58,8 +64,7 @@ def 정제(행들, 설정):
             continue
 
         if 설정.get("이름") == "공부시간" and 분류:
-            검색이름 = "".join(분류.split()).casefold()
-            분류 = 공부시간_과목명.get(검색이름, 분류)
+            분류 = 공부시간_과목명으로_바꾸기(분류)
 
         남김.append((행[설정["날짜열"]], 분류, 값))
 
@@ -109,8 +114,24 @@ def 분석하고_출력하기(남김, 설정):
         print("전체 평균: 분석할 행이 없습니다")
 
 
+def 명령줄_읽기():
+    파서 = argparse.ArgumentParser(description="기록 CSV를 분류별로 집계합니다.")
+    파서.add_argument(
+        "도메인", nargs="?", choices=config.DOMAINS,
+        default=config.사용할_도메인, help="분석할 데이터 이름",
+    )
+    파서.add_argument("--find", metavar="분류", help="이 분류의 기록만 요약합니다.")
+    인자 = 파서.parse_args()
+    if 인자.find is not None:
+        인자.find = 인자.find.strip()
+        if not 인자.find:
+            파서.error("--find 뒤에 검색할 이름을 입력하세요.")
+    return 인자
+
+
 def main():
-    설정 = config.설정()
+    인자 = 명령줄_읽기()
+    설정 = config.DOMAINS[인자.도메인]
     print("=== %s 분석 ===" % 설정["이름"])
 
     행들 = 읽기(설정["파일"])
@@ -121,6 +142,16 @@ def main():
     print("버린 행 수: %d  (%s)" % (
         sum(버림.values()),
         " · ".join("%s %d" % (k, v) for k, v in 버림.items())))
+
+    if 인자.find is not None:
+        이름 = 인자.find
+        if 인자.도메인 == "공부시간":
+            이름 = 공부시간_과목명으로_바꾸기(이름)
+        남김 = [기록 for 기록 in 남김 if 기록[1] == 이름]
+        print(f"\n[검색 결과: {이름}] {len(남김)}건")
+        if not 남김:
+            print("해당 분류의 기록이 없습니다.")
+            return
 
     분석하고_출력하기(남김, 설정)
 
